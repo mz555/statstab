@@ -15,6 +15,7 @@ OUT = Path(os.getenv('STATSTAB_OUTPUT', 'data/statstabs.json'))
 UA = 'statstab-archive/3.1 (+https://github.com/mz555/statstab)'
 TAG = re.compile(r'(?<!\w)#([\w-]+)', re.U)
 STAT = re.compile(r'(?i)(?<!\w)#statstab\b')
+LEADING_STAT = re.compile(r'(?is)^\\s*#statstab\\b')
 NUM = re.compile(r'(?is)#statstab\b.{0,60}?#(\d{1,4})\b')
 URL = re.compile(r'https?://[^\s<>()]+')
 SOCIAL = {'x.com','twitter.com','bsky.app','mastodon.social'}
