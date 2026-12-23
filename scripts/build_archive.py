@@ -12,7 +12,7 @@ MASTO = os.getenv('MASTODON_ACTOR', 'https://mastodon.social/users/mzloteanu')
 START = datetime.fromisoformat(os.getenv('STATSTAB_START_DATE', '2024-01-01')).replace(tzinfo=timezone.utc)
 XFILE = Path(os.getenv('X_STATSTABS_FILE', 'data/x_statstabs.json'))
 OUT = Path(os.getenv('STATSTAB_OUTPUT', 'data/statstabs.json'))
-UA = 'statstab-archive/3.0 (+https://github.com/mz555/statstab)'
+UA = 'statstab-archive/3.1 (+https://github.com/mz555/statstab)'
 TAG = re.compile(r'(?<!\w)#([\w-]+)', re.U)
 STAT = re.compile(r'(?i)(?<!\w)#statstab\b')
 NUM = re.compile(r'(?is)#statstab\b.{0,60}?#(\d{1,4})\b')
@@ -22,9 +22,18 @@ SOCIAL = {'x.com','twitter.com','bsky.app','mastodon.social'}
 def dt(s): return datetime.fromisoformat(s.replace('Z','+00:00'))
 def iso(d): return d.astimezone(timezone.utc).isoformat().replace('+00:00','Z')
 
-def get(url, accept='application/json'):
-    req = urllib.request.Request(url, headers={'User-Agent':UA,'Accept':accept})
-    with urllib.request.urlopen(req, timeout=35) as r: return json.load(r)
+def get(url, accept='application/json', retries=3):
+    last=None
+    for attempt in range(retries):
+        try:
+            req=urllib.request.Request(url,headers={'User-Agent':UA,'Accept':accept})
+            with urllib.request.urlopen(req,timeout=35) as r:
+                return json.load(r)
+        except Exception as exc:
+            last=exc
+            if attempt < retries-1:
+                time.sleep(2**attempt)
+    raise RuntimeError(f'Failed to fetch {url}: {last}') from last
 
 def uniq(xs, key=lambda x:x):
     out=[]; seen=set()
@@ -49,6 +58,10 @@ def social(u):
 
 def number(text):
     m=NUM.search(text or ''); return int(m.group(1)) if m else None
+
+def is_archive_post(text):
+    text=text or ''
+    return bool(STAT.search(text) and (number(text) is not None or LEADING_STAT.search(text)))
 
 def tags(text):
     return uniq([t for t in TAG.findall(text or '') if t.casefold()!='statstab' and not t.isdigit()], key=str.casefold)
