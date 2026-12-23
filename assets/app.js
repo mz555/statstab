@@ -251,9 +251,11 @@ async function init() {
 
     populateControls();
     const parts = [];
-    if (data.source_counts?.x) parts.push(`${data.source_counts.x} X`);
-    if (data.source_counts?.bluesky) parts.push(`${data.source_counts.bluesky} Bluesky`);
-    if (data.source_counts?.mastodon) parts.push(`${data.source_counts.mastodon} Mastodon`);
+    const numbered = state.posts.map(p => Number(p.display_number)).filter(Number.isFinite);
+    if (numbered.length) parts.push(`latest #${Math.max(...numbered)}`);
+    if (data.source_counts?.x) parts.push(`X: ${data.source_counts.x} posts`);
+    if (data.source_counts?.bluesky) parts.push(`Bluesky: ${data.source_counts.bluesky} posts`);
+    if (data.source_counts?.mastodon) parts.push(`Mastodon: ${data.source_counts.mastodon} posts`);
     syncStatus.textContent = data.generated_at
       ? `synced ${formatDate(data.generated_at)}${parts.length ? ` · ${parts.join(" · ")}` : ""}`
       : "archive loaded";
