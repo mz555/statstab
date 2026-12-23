@@ -72,11 +72,16 @@ def norm(text):
     return re.sub(r'\s+',' ',text).strip()
 
 def title_body(text):
-    s=STAT.sub('',text or '',count=1).strip(); m=re.search(r'#\d{1,4}\b',s[:80])
-    if m: s=s[m.end():].strip()
-    p=re.split(r'(?i)\bThoughts\s*:\s*',s,maxsplit=1)
-    title=re.sub(r'\s+',' ',p[0]).strip(); body=p[1].strip() if len(p)==2 else ''
-    body=URL.sub('',body); body=TAG.sub('',body); body=re.sub(r'\s+',' ',body).strip(' -–—')
+    raw=text or ''
+    numbered=NUM.search(raw)
+    if numbered:
+        s=raw[numbered.end():].strip()
+    else:
+        tagged=STAT.search(raw)
+        s=raw[tagged.end():].strip() if tagged else raw.strip()
+    p=re.split(r'(?i)\\bThoughts\\s*:\\s*',s,maxsplit=1)
+    title=re.sub(r'\\s+',' ',p[0]).strip(); body=p[1].strip() if len(p)==2 else ''
+    body=URL.sub('',body); body=TAG.sub('',body); body=re.sub(r'\\s+',' ',body).strip(' -–—')
     return title,body
 
 
@@ -164,7 +169,7 @@ def bluesky():
             p=e.get('post',{}); a=p.get('author',{}); r=p.get('record',{}); text=r.get('text','')
             created=r.get('createdAt') or p.get('indexedAt')
             if created: oldest=min(oldest,dt(created)) if oldest else dt(created)
-            if not created or a.get('handle','').casefold()!=BSKY.casefold() or not STAT.search(text[:80]): continue
+            if not created or a.get('handle','').casefold()!=BSKY.casefold() or not is_archive_post(text): continue
             links=[]
             for f in r.get('facets',[]) or []:
                 for x in f.get('features',[]) or []:
@@ -198,11 +203,9 @@ def mastodon():
             created=o.get('created_at')
             if created: oldest=min(oldest,dt(created)) if oldest else dt(created)
             h=HTML(); h.feed(o.get('content','')); text,links=h.result()
-            # A genuine archive entry may introduce #statstab later in the post
-            # (notably #1), so scan the full text. Requiring a detectable
-            # sequence number avoids admitting unrelated posts that merely
-            # mention #statstab.
-            if not created or not STAT.search(text) or number(text) is None: continue
+            # A genuine entry can introduce #statstab later in the post (notably #1).
+            # Incidental later mentions without a sequence number are excluded.
+            if not created or not is_archive_post(text): continue
             xt=[t.get('name','') for t in o.get('tags',[]) or [] if t.get('name')]
             u=o.get('url') or o.get('uri') or ''
             card=o.get('card') or {}
@@ -274,11 +277,33 @@ def canon(c):
             'tags':uniq(sorted([t for x in c for t in x['tags']],key=str.casefold),key=str.casefold),
             'external_links':uniq([u for x in c for u in x['external_links']],key=str.casefold),'sources':src}
 
+def validate_archive(posts):
+    """Refuse to deploy a partial or internally inconsistent numbered archive."""
+    unnumbered=[p for p in posts if p.get('display_number') is None]
+    issues=[p for p in posts if p.get('number_issue')]
+    nums=[p['display_number'] for p in posts if p.get('display_number') is not None]
+    counts={}
+    for n in nums:
+        counts[n]=counts.get(n,0)+1
+    duplicates=sorted(n for n,c in counts.items() if c>1)
+    if nums:
+        top=max(nums)
+        missing=sorted(set(range(1,top+1))-set(nums))
+    else:
+        top=0; missing=[]
+    if unnumbered or issues or duplicates or missing or len(nums)!=top:
+        raise RuntimeError(json.dumps({
+            'archive_integrity_error': True,
+            'unnumbered': [p.get('canonical_id') for p in unnumbered],
+            'number_issues': [p.get('display_number') for p in issues],
+            'duplicate_numbers': duplicates,
+            'missing_numbers': missing,
+            'numbered_count': len(nums),
+            'max_number': top
+        }))
+
 def main():
-    parts={'x':load_x()}
-    for name,fn in [('bluesky',bluesky),('mastodon',mastodon)]:
-        try: parts[name]=fn()
-        except Exception as e: print(f'WARNING {name}: {e}'); parts[name]=[]
+    parts={'x':load_x(),'bluesky':bluesky(),'mastodon':mastodon()}
     posts=[canon(c) for c in clusters(sum(parts.values(),[]))]
     by={}
     for p in posts:
