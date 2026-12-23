@@ -47,11 +47,14 @@ def clean_url(u):
     u=html.unescape((u or '').strip()).rstrip('.,;:!?)]}')
     if not u: return ''
     try:
-        p=urllib.parse.urlsplit(u); host=p.netloc.lower().removeprefix('www.')
+        p=urllib.parse.urlsplit(u); scheme=(p.scheme or 'https').lower(); host=p.netloc.lower().removeprefix('www.')
+        if scheme not in {'http','https'} or not host:
+            return ''
         qs=[(k,v) for k,v in urllib.parse.parse_qsl(p.query,keep_blank_values=True)
             if not k.lower().startswith('utm_') and k.lower() not in {'ref','source'}]
-        return urllib.parse.urlunsplit((p.scheme.lower() or 'https',host,p.path.rstrip('/') or '/',urllib.parse.urlencode(qs),''))
-    except Exception: return u
+        return urllib.parse.urlunsplit((scheme,host,p.path.rstrip('/') or '/',urllib.parse.urlencode(qs),''))
+    except Exception:
+        return ''
 
 def social(u):
     try: return urllib.parse.urlsplit(u).netloc.lower().removeprefix('www.') in SOCIAL
@@ -170,7 +173,7 @@ def bluesky():
             p=e.get('post',{}); a=p.get('author',{}); r=p.get('record',{}); text=r.get('text','')
             created=r.get('createdAt') or p.get('indexedAt')
             if created: oldest=min(oldest,dt(created)) if oldest else dt(created)
-            if not created or a.get('handle','').casefold()!=BSKY.casefold() or not is_archive_post(text): continue
+            if not created or a.get('handle','').casefold()!=BSKY.casefold() or not STAT.search(text[:80]) or not is_archive_post(text): continue
             links=[]
             for f in r.get('facets',[]) or []:
                 for x in f.get('features',[]) or []:
@@ -313,6 +316,7 @@ def main():
         if len(group)>1:
             for p in group: p['number_issue']=True; p['number_issues'].append('number_reused')
 
+    validate_archive(posts)
     duplicate_report=mark_title_duplicates(posts)
 
     posts.sort(key=lambda p:(dt(p['first_published']),p['display_number'] or -1),reverse=True)
