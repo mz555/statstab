@@ -30,9 +30,7 @@ The visible number is taken from **Mastodon when a Mastodon version exists**. Ma
 Chronological ordering and year browsing use the **earliest observed publication
 date**, not the sequence number.
 
-If numbering differs across platforms, a number is reused for distinct entries,
-or the authoritative source has no detectable number, the card shows an asterisk (`*`).
-Historical posts are never silently renumbered.
+An asterisk is reserved for unresolved display-number problems, such as a missing or ambiguous authoritative Mastodon number, disagreement between fallback sources, or reuse of the same display number for distinct entries. Historical source numbers remain visible under **Source details**.
 
 Where the X/Bluesky/Mastodon versions differ, the card displays the
 **longest/richest version** and takes the **alphabetical union of hashtags**
@@ -94,7 +92,7 @@ Then:
 3. run **Actions → Refresh #statstab and deploy → Run workflow** once.
 
 The workflow subsequently refreshes live Bluesky and Mastodon data every two hours. X remains the sanitized historical snapshot unless you run the local X
-importer again using a newer archive.
+importer again using a newer archive. The build validates that the displayed sequence is complete and unique before deployment; a transient source failure or numbering inconsistency therefore leaves the last successful site live rather than publishing a degraded archive.
 
 ## Why Mastodon does not need a token
 
@@ -142,3 +140,7 @@ python -m http.server 8000
 `data/statstabs.json` is the derived canonical archive used by the browser.
 The GitHub Action rebuilds it for each Pages deployment. `data/x_statstabs.json`
 is the small, sanitized historical input that you commit to the repository.
+
+## Duplicate-title check
+
+Each build normalizes tab titles and flags later exact-title repeats as **Previously shared as #N**. The same build writes `data/duplicate_titles.json` in the deployed artifact for audit purposes. This check is deliberately conservative: it ignores superficial punctuation/capitalisation differences but does not use loose fuzzy matching.
