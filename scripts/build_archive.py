@@ -83,9 +83,9 @@ def title_body(text):
     else:
         tagged=STAT.search(raw)
         s=raw[tagged.end():].strip() if tagged else raw.strip()
-    p=re.split(r'(?i)\\bThoughts\\s*:\\s*',s,maxsplit=1)
-    title=re.sub(r'\\s+',' ',p[0]).strip(); body=p[1].strip() if len(p)==2 else ''
-    body=URL.sub('',body); body=TAG.sub('',body); body=re.sub(r'\\s+',' ',body).strip(' -–—')
+    p=re.split(r'(?i)\bThoughts\s*:\s*',s,maxsplit=1)
+    title=re.sub(r'\s+',' ',p[0]).strip(); body=p[1].strip() if len(p)==2 else ''
+    body=URL.sub('',body); body=TAG.sub('',body); body=re.sub(r'\s+',' ',body).strip(' -–—')
     return title,body
 
 
